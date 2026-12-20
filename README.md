@@ -12,7 +12,7 @@ y una cuenta atrás por turnos.
   y se actualiza en tiempo real.
 
 ## Cuenta atrás
-- Número de jugadores (2–6), nombres y orden de turnos, y segundos por turno (60 por defecto).
+- Número de jugadores (2–6), nombres y orden de turnos (▲▼ para reordenar o «Al azar»), y segundos por turno (60 por defecto).
 - Al llegar a 0 suena un aviso y pasa automáticamente al siguiente jugador. «Siguiente» salta de turno a mano.
 
 ## Estructura

@@ -121,6 +121,12 @@
   /* Temporizador */
   .players { display: grid; gap: 8px; margin: 12px 0; }
   .players .row input { flex: 1; min-width: 0; }
+  .order { width: 18px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  button.mv {
+    font: inherit; width: 38px; height: 38px; border-radius: 8px; flex: none;
+    border: 1px solid var(--line); background: #fff; cursor: pointer; color: var(--ink);
+  }
+  button.mv:disabled { opacity: .3; cursor: default; }
   .swatch { width: 14px; height: 14px; border-radius: 50%; flex: none; }
   .clock {
     text-align: center;
@@ -211,7 +217,10 @@
         <input type="number" id="secs" min="5" max="600" value="60">
       </div>
       <div class="players" id="players"></div>
-      <p class="sub" style="margin:0">El orden de la lista es el orden de los turnos.</p>
+      <div class="row" style="justify-content:space-between">
+        <p class="sub" style="margin:0">El orden de la lista es el orden de los turnos. Usa ▲▼ para cambiarlo.</p>
+        <button class="small" id="shuffleBtn">🔀 Al azar</button>
+      </div>
     </section>
 
     <section class="card">
@@ -392,6 +401,9 @@ const TKEY = 'rummikub-reloj-v1';
 const saved = JSON.parse(localStorage.getItem(TKEY) || 'null') || {};
 let names = Array.isArray(saved.names) ? saved.names : DEFAULT_NAMES.slice(0, 2);
 let turnSecs = saved.secs || 60;
+let colors = Array.isArray(saved.colors) && saved.colors.length === names.length
+  ? saved.colors : names.map((_, i) => PALETTE[i]);
+const freeColor = () => PALETTE.find(c => !colors.includes(c));
 
 const nPlayers = document.getElementById('nPlayers');
 const secsInput = document.getElementById('secs');
@@ -411,16 +423,43 @@ let remainingMs = turnSecs * 1000;
 let endAt = null;      // momento en que acaba el turno si está en marcha
 let ticker = null;
 let wakeLock = null;
+let started = false;   // ¿ha empezado la ronda? (si no, siempre empieza el primero de la lista)
 
-function persist() { localStorage.setItem(TKEY, JSON.stringify({ names, secs: turnSecs })); }
+function persist() { localStorage.setItem(TKEY, JSON.stringify({ names, colors, secs: turnSecs })); }
 
 function renderPlayers() {
   playersEl.innerHTML = names.map((n, i) => `
     <div class="row">
-      <span class="swatch" style="background:${PALETTE[i]}"></span>
+      <span class="order">${i + 1}</span>
+      <span class="swatch" style="background:${colors[i]}"></span>
       <input type="text" data-i="${i}" value="${esc(n)}" maxlength="20">
+      <button class="mv" data-mv="-1" data-i="${i}" title="Subir" ${i === 0 ? 'disabled' : ''}>▲</button>
+      <button class="mv" data-mv="1" data-i="${i}" title="Bajar" ${i === names.length - 1 ? 'disabled' : ''}>▼</button>
     </div>`).join('');
 }
+// Mueve el jugador i a la posición j; el turno actual sigue con la misma persona.
+function movePlayer(i, j) {
+  if (j < 0 || j >= names.length || i === j) return;
+  const who = names[current], whoColor = colors[current];
+  const [n] = names.splice(i, 1); names.splice(j, 0, n);
+  const [c] = colors.splice(i, 1); colors.splice(j, 0, c);
+  current = started ? colors.indexOf(whoColor) : 0;
+  persist(); renderPlayers(); renderClock();
+}
+playersEl.addEventListener('click', e => {
+  const b = e.target.closest('button.mv');
+  if (b) movePlayer(+b.dataset.i, +b.dataset.i + +b.dataset.mv);
+});
+document.getElementById('shuffleBtn').addEventListener('click', () => {
+  const idx = names.map((_, i) => i);
+  for (let i = idx.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]];
+  }
+  const whoColor = colors[current];
+  names = idx.map(i => names[i]); colors = idx.map(i => colors[i]);
+  current = started ? colors.indexOf(whoColor) : 0;
+  persist(); renderPlayers(); renderClock();
+});
 playersEl.addEventListener('input', e => {
   const i = +e.target.dataset.i;
   names[i] = e.target.value.trim() || DEFAULT_NAMES[i];
@@ -429,8 +468,13 @@ playersEl.addEventListener('input', e => {
 nPlayers.addEventListener('change', () => {
   const n = Math.min(6, Math.max(2, +nPlayers.value || 2));
   nPlayers.value = n;
-  while (names.length < n) names.push(DEFAULT_NAMES[names.length]);
-  names = names.slice(0, n);
+  if (n === names.length) return;   // sin cambios: no redibujar (evita perder el foco)
+  while (names.length < n) {
+    const used = new Set(names);
+    names.push(DEFAULT_NAMES.find(d => !used.has(d)) || `Jugador ${names.length + 1}`);
+    colors.push(freeColor());
+  }
+  names = names.slice(0, n); colors = colors.slice(0, n);
   if (current >= n) current = 0;
   persist(); renderPlayers(); renderClock();
 });
@@ -448,7 +492,7 @@ function renderClock() {
   const s = Math.ceil(ms / 1000);
   curName.textContent = names[current];
   curSecs.textContent = s >= 100 ? `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}` : s;
-  clockEl.style.background = PALETTE[current];
+  clockEl.style.background = colors[current];
   clockEl.classList.toggle('warn', !!endAt && s <= 10);
   prog.style.width = (ms / (turnSecs * 1000) * 100) + '%';
   nextUp.textContent = 'Después: ' + names[(current + 1) % names.length];
@@ -493,6 +537,7 @@ function releaseWake() { try { wakeLock && wakeLock.release(); } catch {} wakeLo
 
 function start() {
   if (endAt) return;
+  started = true;
   endAt = Date.now() + remainingMs;
   ticker = setInterval(tick, 200);
   requestWake();
@@ -519,7 +564,7 @@ startBtn.addEventListener('click', () => { beep(1, 0.01); endAt ? pause() : star
 document.getElementById('nextBtn').addEventListener('click', () => advance(false));
 document.getElementById('resetBtn').addEventListener('click', () => {
   clearInterval(ticker); endAt = null; releaseWake();
-  current = 0; remainingMs = turnSecs * 1000; lastSec = null;
+  current = 0; started = false; remainingMs = turnSecs * 1000; lastSec = null;
   renderClock();
 });
 document.addEventListener('visibilitychange', () => { if (endAt && document.visibilityState === 'visible') requestWake(); });
