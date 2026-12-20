@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rummikub · Marcador</title>
+<style>
+  :root {
+    --bg: #f6f1e7;
+    --card: #fffdf8;
+    --ink: #2b2620;
+    --muted: #7a7065;
+    --line: #e4dccd;
+    --maria: #c8323c;
+    --chuse: #1f5fa8;
+    --otro: #2f8a4c;
+    --amber: #d68a00;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+  }
+  main { max-width: 640px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 1.6rem; margin: 4px 0 2px; }
+  h2 { font-size: 1.1rem; margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  label { color: var(--muted); font-size: .9rem; }
+  input[type=date], input[type=text], input[type=number] {
+    font: inherit;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+  }
+  input[type=number] { width: 80px; }
+
+  nav.tabs { display: flex; gap: 6px; margin-bottom: 16px; background: #ebe3d4; padding: 4px; border-radius: 12px; }
+  nav.tabs button {
+    flex: 1; border: none; background: none; font: inherit; font-weight: 600;
+    padding: 10px; border-radius: 9px; cursor: pointer; color: var(--muted);
+  }
+  nav.tabs button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  .view { display: none; }
+  .view.on { display: block; }
+
+  .status { font-size: .85rem; color: var(--muted); margin: -8px 0 14px; }
+  .status.err { color: var(--maria); }
+
+  .winners { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+  .tile {
+    border: none;
+    border-radius: 12px;
+    padding: 18px 8px;
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    font-size: 1.05rem;
+    cursor: pointer;
+    box-shadow: 0 3px 0 rgba(0,0,0,.2);
+    transition: transform .05s;
+  }
+  .tile:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.2); }
+  .tile:disabled { opacity: .5; cursor: wait; }
+  .tile small { display: block; font-weight: 400; opacity: .85; font-size: .8rem; margin-top: 4px; }
+  .t-maria { background: var(--maria); }
+  .t-chuse { background: var(--chuse); }
+  .t-otro  { background: var(--otro); }
+  #otroBox { display: none; margin-top: 12px; }
+  #otroBox.show { display: flex; }
+  button.small {
+    font: inherit;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: #fff;
+    cursor: pointer;
+  }
+  button.primary { background: var(--otro); color: #fff; border-color: var(--otro); }
+  .score { display: flex; gap: 10px; }
+  .score > div {
+    flex: 1;
+    text-align: center;
+    border-radius: 10px;
+    padding: 10px 4px;
+    background: #f3ede2;
+  }
+  .score .n { font-size: 1.8rem; font-weight: 800; }
+  .score .who { font-size: .85rem; color: var(--muted); }
+  .n.maria { color: var(--maria); } .n.chuse { color: var(--chuse); } .n.otro { color: var(--otro); }
+  ul.games { list-style: none; padding: 0; margin: 12px 0 0; }
+  ul.games li {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 0; border-top: 1px solid var(--line);
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .grow { flex: 1; }
+  .time { color: var(--muted); font-size: .85rem; }
+  .del { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 1.1rem; }
+  .del:hover { color: var(--maria); }
+  .empty { color: var(--muted); font-style: italic; margin: 10px 0 0; }
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  th, td { padding: 7px 4px; text-align: center; border-top: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; border-top: none; }
+  td:first-child, th:first-child { text-align: left; }
+  tr.click { cursor: pointer; }
+  tr.click:hover { background: #f3ede2; }
+  .bar { display: flex; height: 10px; border-radius: 6px; overflow: hidden; margin-top: 12px; background: #eee; }
+  .bar span { display: block; height: 100%; }
+
+  /* Temporizador */
+  .players { display: grid; gap: 8px; margin: 12px 0; }
+  .players .row input { flex: 1; min-width: 0; }
+  .swatch { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+  .clock {
+    text-align: center;
+    border-radius: 18px;
+    padding: 22px 12px 26px;
+    color: #fff;
+    transition: background .3s;
+    user-select: none;
+  }
+  .clock .turn { font-size: 1rem; opacity: .9; }
+  .clock .name { font-size: 2.2rem; font-weight: 800; margin: 2px 0 6px; }
+  .clock .secs { font-size: 5.5rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .clock.warn .secs { animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .55; } }
+  .progress { height: 8px; background: rgba(255,255,255,.3); border-radius: 4px; margin-top: 16px; overflow: hidden; }
+  .progress span { display: block; height: 100%; background: #fff; transition: width .2s linear; }
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .controls button {
+    font: inherit; font-weight: 700; font-size: 1.1rem;
+    padding: 16px; border-radius: 12px; border: none; cursor: pointer;
+    background: var(--ink); color: #fff;
+  }
+  .controls button.alt { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  .controls .wide { grid-column: 1 / -1; }
+  .next-up { text-align: center; color: var(--muted); margin-top: 10px; font-size: .95rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎲 Rummikub</h1>
+  <p class="sub">Marcador de partidas de la María y el Chusé</p>
+
+  <nav class="tabs">
+    <button data-tab="marcador" class="on">Marcador</button>
+    <button data-tab="reloj">Cuenta atrás</button>
+  </nav>
+
+  <!-- ===================== MARCADOR ===================== -->
+  <div class="view on" id="v-marcador">
+    <p class="status" id="status">Conectando…</p>
+
+    <section class="card">
+      <div class="row">
+        <label for="day">Día</label>
+        <input type="date" id="day">
+        <button class="small" id="today">Hoy</button>
+      </div>
+      <h2 style="margin-top:14px">¿Quién ha ganado esta partida?</h2>
+      <div class="winners">
+        <button class="tile t-maria" data-w="María">María<small>+1 partida</small></button>
+        <button class="tile t-chuse" data-w="Chusé">Chusé<small>+1 partida</small></button>
+        <button class="tile t-otro" id="otroBtn">Otro<small>+1 partida</small></button>
+      </div>
+      <div id="otroBox" class="row">
+        <input type="text" id="otroName" placeholder="Nombre (opcional)" list="otrosList" maxlength="40">
+        <datalist id="otrosList"></datalist>
+        <button class="small primary" id="otroOk">Guardar</button>
+        <button class="small" id="otroCancel">Cancelar</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 id="dayTitle">Partidas del día</h2>
+      <div class="score" id="dayScore"></div>
+      <ul class="games" id="dayGames"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Total general</h2>
+      <div class="score" id="totalScore"></div>
+      <div class="bar" id="totalBar"></div>
+    </section>
+
+    <section class="card">
+      <h2>Historial por días</h2>
+      <div id="history"></div>
+    </section>
+  </div>
+
+  <!-- ===================== CUENTA ATRÁS ===================== -->
+  <div class="view" id="v-reloj">
+    <section class="card" id="setup">
+      <h2>Jugadores</h2>
+      <div class="row">
+        <label for="nPlayers">¿Cuántos jugáis?</label>
+        <input type="number" id="nPlayers" min="2" max="6" value="2">
+        <label for="secs">Segundos por turno</label>
+        <input type="number" id="secs" min="5" max="600" value="60">
+      </div>
+      <div class="players" id="players"></div>
+      <p class="sub" style="margin:0">El orden de la lista es el orden de los turnos.</p>
+    </section>
+
+    <section class="card">
+      <div class="clock" id="clock">
+        <div class="turn" id="turnLabel">Turno de</div>
+        <div class="name" id="curName">—</div>
+        <div class="secs" id="curSecs">60</div>
+        <div class="progress"><span id="prog" style="width:100%"></span></div>
+      </div>
+      <div class="next-up" id="nextUp"></div>
+      <div class="controls">
+        <button id="startBtn">▶ Empezar</button>
+        <button id="nextBtn" class="alt">Siguiente ⏭</button>
+        <button id="resetBtn" class="alt wide">Reiniciar</button>
+      </div>
+      <p class="sub" style="margin:12px 0 0">Cuando se acaba el minuto suena un aviso y pasa solo al siguiente jugador. Si alguien termina antes, pulsa «Siguiente».</p>
+    </section>
+  </div>
+</main>
+
+<script type="module">
+import { firebaseConfig } from './firebase-config.js';
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+import {
+  getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, serverTimestamp
+} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+
+/* ---------------- Pestañas ---------------- */
+document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('nav.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + b.dataset.tab));
+}));
+
+/* ---------------- Marcador (Firestore) ---------------- */
+const COLORS = { 'María': 'var(--maria)', 'Chusé': 'var(--chuse)' };
+const statusEl = document.getElementById('status');
+let games = [];
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const col = collection(db, 'partidas');
+
+onSnapshot(col, { includeMetadataChanges: true }, snap => {
+  games = snap.docs.map(d => {
+    const v = d.data();
+    return { id: d.id, day: v.day, winner: v.winner, at: v.at ? v.at.toDate() : new Date() };
+  });
+  statusEl.textContent = snap.metadata.fromCache
+    ? 'Conectando con la base de datos…'
+    : 'Datos compartidos · se actualizan solos';
+  statusEl.classList.remove('err');
+  render();
+}, err => {
+  statusEl.textContent = 'No se pudo conectar con la base de datos: ' + err.message;
+  statusEl.classList.add('err');
+});
+
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function fmtDate(s) {
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, m-1, d).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+function fmtShort(s) {
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, m-1, d).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+const cat = w => (w === 'María' || w === 'Chusé') ? w : 'Otros';
+const color = w => COLORS[w] || 'var(--otro)';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function count(list) {
+  const c = { 'María': 0, 'Chusé': 0, 'Otros': 0 };
+  list.forEach(g => c[cat(g.winner)]++);
+  return c;
+}
+function scoreHTML(c) {
+  return `
+    <div><div class="n maria">${c['María']}</div><div class="who">María</div></div>
+    <div><div class="n chuse">${c['Chusé']}</div><div class="who">Chusé</div></div>
+    <div><div class="n otro">${c['Otros']}</div><div class="who">Otros</div></div>`;
+}
+
+const dayInput = document.getElementById('day');
+dayInput.value = todayStr();
+
+async function addGame(winner) {
+  const tiles = document.querySelectorAll('.tile');
+  tiles.forEach(t => t.disabled = true);
+  try {
+    await addDoc(col, { day: dayInput.value || todayStr(), winner, at: serverTimestamp() });
+  } catch (e) {
+    alert('No se pudo guardar la partida: ' + e.message);
+  } finally {
+    tiles.forEach(t => t.disabled = false);
+  }
+}
+
+function render() {
+  const day = dayInput.value || todayStr();
+  const dayList = games.filter(g => g.day === day).sort((a, b) => a.at - b.at);
+
+  document.getElementById('dayTitle').textContent =
+    (day === todayStr() ? 'Hoy · ' : '') + fmtDate(day) + ` (${dayList.length} ${dayList.length === 1 ? 'partida' : 'partidas'})`;
+  document.getElementById('dayScore').innerHTML = scoreHTML(count(dayList));
+
+  document.getElementById('dayGames').innerHTML = dayList.length ? dayList.map((g, i) => `
+    <li>
+      <span class="dot" style="background:${color(g.winner)}"></span>
+      <span class="grow">Partida ${i + 1}: <strong>${esc(g.winner)}</strong></span>
+      <span class="time">${g.at.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span>
+      <button class="del" title="Borrar" data-id="${g.id}">✕</button>
+    </li>`).join('') : '<p class="empty">Todavía no hay partidas este día.</p>';
+
+  const tc = count(games);
+  document.getElementById('totalScore').innerHTML = scoreHTML(tc);
+  const tot = games.length || 1;
+  document.getElementById('totalBar').innerHTML = games.length ? `
+    <span style="width:${tc['María']/tot*100}%;background:var(--maria)"></span>
+    <span style="width:${tc['Chusé']/tot*100}%;background:var(--chuse)"></span>
+    <span style="width:${tc['Otros']/tot*100}%;background:var(--otro)"></span>` : '';
+
+  const byDay = {};
+  games.forEach(g => (byDay[g.day] ||= []).push(g));
+  const days = Object.keys(byDay).sort().reverse();
+  document.getElementById('history').innerHTML = days.length ? `
+    <table>
+      <tr><th>Día</th><th>María</th><th>Chusé</th><th>Otros</th><th>Total</th></tr>
+      ${days.map(d => {
+        const c = count(byDay[d]);
+        return `<tr class="click" data-day="${d}">
+          <td>${fmtShort(d)}</td><td>${c['María']}</td><td>${c['Chusé']}</td><td>${c['Otros']}</td><td><strong>${byDay[d].length}</strong></td>
+        </tr>`;
+      }).join('')}
+    </table>` : '<p class="empty">Sin partidas registradas.</p>';
+
+  const otros = [...new Set(games.map(g => g.winner).filter(w => cat(w) === 'Otros' && w !== 'Otro'))];
+  document.getElementById('otrosList').innerHTML = otros.map(o => `<option value="${esc(o)}">`).join('');
+}
+
+document.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => addGame(b.dataset.w)));
+
+const otroBox = document.getElementById('otroBox');
+const otroName = document.getElementById('otroName');
+document.getElementById('otroBtn').addEventListener('click', () => {
+  otroBox.classList.add('show'); otroName.value = ''; otroName.focus();
+});
+function saveOtro() {
+  addGame(otroName.value.trim() || 'Otro');
+  otroBox.classList.remove('show');
+}
+document.getElementById('otroOk').addEventListener('click', saveOtro);
+otroName.addEventListener('keydown', e => { if (e.key === 'Enter') saveOtro(); });
+document.getElementById('otroCancel').addEventListener('click', () => otroBox.classList.remove('show'));
+
+document.getElementById('dayGames').addEventListener('click', async e => {
+  const id = e.target.dataset.id;
+  if (id && confirm('¿Borrar esta partida?')) {
+    try { await deleteDoc(doc(db, 'partidas', id)); }
+    catch (err) { alert('No se pudo borrar: ' + err.message); }
+  }
+});
+document.getElementById('history').addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-day]');
+  if (tr) { dayInput.value = tr.dataset.day; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+});
+dayInput.addEventListener('change', render);
+document.getElementById('today').addEventListener('click', () => { dayInput.value = todayStr(); render(); });
+render();
+
+/* ---------------- Cuenta atrás ---------------- */
+const PALETTE = ['#c8323c', '#1f5fa8', '#2f8a4c', '#d68a00', '#7b3fa0', '#11838a'];
+const DEFAULT_NAMES = ['María', 'Chusé', 'Jugador 3', 'Jugador 4', 'Jugador 5', 'Jugador 6'];
+const TKEY = 'rummikub-reloj-v1';
+
+const saved = JSON.parse(localStorage.getItem(TKEY) || 'null') || {};
+let names = Array.isArray(saved.names) ? saved.names : DEFAULT_NAMES.slice(0, 2);
+let turnSecs = saved.secs || 60;
+
+const nPlayers = document.getElementById('nPlayers');
+const secsInput = document.getElementById('secs');
+const playersEl = document.getElementById('players');
+const clockEl = document.getElementById('clock');
+const curName = document.getElementById('curName');
+const curSecs = document.getElementById('curSecs');
+const prog = document.getElementById('prog');
+const nextUp = document.getElementById('nextUp');
+const startBtn = document.getElementById('startBtn');
+
+nPlayers.value = names.length;
+secsInput.value = turnSecs;
+
+let current = 0;
+let remainingMs = turnSecs * 1000;
+let endAt = null;      // momento en que acaba el turno si está en marcha
+let ticker = null;
+let wakeLock = null;
+
+function persist() { localStorage.setItem(TKEY, JSON.stringify({ names, secs: turnSecs })); }
+
+function renderPlayers() {
+  playersEl.innerHTML = names.map((n, i) => `
+    <div class="row">
+      <span class="swatch" style="background:${PALETTE[i]}"></span>
+      <input type="text" data-i="${i}" value="${esc(n)}" maxlength="20">
+    </div>`).join('');
+}
+playersEl.addEventListener('input', e => {
+  const i = +e.target.dataset.i;
+  names[i] = e.target.value.trim() || DEFAULT_NAMES[i];
+  persist(); renderClock();
+});
+nPlayers.addEventListener('change', () => {
+  const n = Math.min(6, Math.max(2, +nPlayers.value || 2));
+  nPlayers.value = n;
+  while (names.length < n) names.push(DEFAULT_NAMES[names.length]);
+  names = names.slice(0, n);
+  if (current >= n) current = 0;
+  persist(); renderPlayers(); renderClock();
+});
+secsInput.addEventListener('change', () => {
+  turnSecs = Math.min(600, Math.max(5, +secsInput.value || 60));
+  secsInput.value = turnSecs;
+  persist();
+  if (!endAt) { remainingMs = turnSecs * 1000; renderClock(); }
+});
+
+function remaining() { return endAt ? Math.max(0, endAt - Date.now()) : remainingMs; }
+
+function renderClock() {
+  const ms = remaining();
+  const s = Math.ceil(ms / 1000);
+  curName.textContent = names[current];
+  curSecs.textContent = s >= 100 ? `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}` : s;
+  clockEl.style.background = PALETTE[current];
+  clockEl.classList.toggle('warn', !!endAt && s <= 10);
+  prog.style.width = (ms / (turnSecs * 1000) * 100) + '%';
+  nextUp.textContent = 'Después: ' + names[(current + 1) % names.length];
+  startBtn.textContent = endAt ? '⏸ Pausa' : (remainingMs < turnSecs * 1000 ? '▶ Seguir' : '▶ Empezar');
+}
+
+let audioCtx = null;
+function beep(freq = 880, dur = 0.15, when = 0) {
+  try {
+    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = freq; o.type = 'sine';
+    o.connect(g); g.connect(audioCtx.destination);
+    const t = audioCtx.currentTime + when;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.4, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.start(t); o.stop(t + dur + 0.02);
+  } catch {}
+}
+function timeUpSound() { beep(660, .18, 0); beep(660, .18, .25); beep(990, .35, .5); }
+
+let lastSec = null;
+function tick() {
+  const ms = remaining();
+  const s = Math.ceil(ms / 1000);
+  if (s !== lastSec && s <= 5 && s > 0) beep(880, .08);
+  lastSec = s;
+  if (ms <= 0) {
+    timeUpSound();
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    advance(true);
+    return;
+  }
+  renderClock();
+}
+
+async function requestWake() {
+  try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch {}
+}
+function releaseWake() { try { wakeLock && wakeLock.release(); } catch {} wakeLock = null; }
+
+function start() {
+  if (endAt) return;
+  endAt = Date.now() + remainingMs;
+  ticker = setInterval(tick, 200);
+  requestWake();
+  renderClock();
+}
+function pause() {
+  if (!endAt) return;
+  remainingMs = remaining();
+  endAt = null;
+  clearInterval(ticker);
+  releaseWake();
+  renderClock();
+}
+function advance(keepRunning) {
+  const running = keepRunning || !!endAt;
+  clearInterval(ticker); endAt = null;
+  current = (current + 1) % names.length;
+  remainingMs = turnSecs * 1000;
+  lastSec = null;
+  if (running) start(); else renderClock();
+}
+
+startBtn.addEventListener('click', () => { beep(1, 0.01); endAt ? pause() : start(); });
+document.getElementById('nextBtn').addEventListener('click', () => advance(false));
+document.getElementById('resetBtn').addEventListener('click', () => {
+  clearInterval(ticker); endAt = null; releaseWake();
+  current = 0; remainingMs = turnSecs * 1000; lastSec = null;
+  renderClock();
+});
+document.addEventListener('visibilitychange', () => { if (endAt && document.visibilityState === 'visible') requestWake(); });
+
+renderPlayers();
+renderClock();
+</script>
+</body>
+</html>
