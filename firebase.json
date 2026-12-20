@@ -4,6 +4,7 @@
     "indexes": "firestore.indexes.json"
   },
   "hosting": {
+    "site": "rummikub-marcador",
     "public": "public",
     "ignore": ["firebase.json", "**/.*"]
   }
