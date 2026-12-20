@@ -4,6 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rummikub · Marcador</title>
+<meta name="theme-color" content="#2b2620">
+<meta name="description" content="Marcador de partidas de Rummikub y cuenta atrás por turnos">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rummikub">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
   :root {
     --bg: #f6f1e7;
@@ -151,6 +160,16 @@
   }
   .controls button.alt { background: #fff; color: var(--ink); border: 1px solid var(--line); }
   .controls .wide { grid-column: 1 / -1; }
+  .install {
+    display: none; align-items: center; gap: 12px;
+    background: var(--ink); color: #fff; border-radius: 14px; padding: 12px 14px; margin-bottom: 16px;
+  }
+  .install.show { display: flex; }
+  .install img { width: 40px; height: 40px; border-radius: 9px; flex: none; }
+  .install p { margin: 0; flex: 1; font-size: .92rem; line-height: 1.35; }
+  .install button { font: inherit; font-weight: 700; border: none; border-radius: 9px; padding: 9px 14px; cursor: pointer; }
+  .install .go { background: #fff; color: var(--ink); }
+  .install .x { background: none; color: #fff; opacity: .7; padding: 6px; font-size: 1.1rem; }
   .next-up { text-align: center; color: var(--muted); margin-top: 10px; font-size: .95rem; }
 </style>
 </head>
@@ -158,6 +177,13 @@
 <main>
   <h1>🎲 Rummikub</h1>
   <p class="sub">Marcador de partidas de la María y el Chusé</p>
+
+  <div class="install" id="install">
+    <img src="/icons/icon-192.png" alt="">
+    <p id="installText">Instala Rummikub en el móvil para abrirlo como una app.</p>
+    <button class="go" id="installBtn">Instalar</button>
+    <button class="x" id="installClose" title="Cerrar">✕</button>
+  </div>
 
   <nav class="tabs">
     <button data-tab="marcador" class="on">Marcador</button>
@@ -241,11 +267,50 @@
   </div>
 </main>
 
+<script>
+/* ---------------- Instalar como app (PWA) ---------------- */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
+(() => {
+  const box = document.getElementById('install');
+  const text = document.getElementById('installText');
+  const btn = document.getElementById('installBtn');
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const dismissed = localStorage.getItem('rummikub-install-cerrado') === '1';
+  if (standalone || dismissed) return;
+
+  let deferred = null;
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault(); deferred = e; box.classList.add('show');
+  });
+  btn.addEventListener('click', async () => {
+    if (!deferred) return;
+    deferred.prompt();
+    await deferred.userChoice;
+    deferred = null; box.classList.remove('show');
+  });
+  window.addEventListener('appinstalled', () => box.classList.remove('show'));
+
+  // iPhone/iPad: Safari no ofrece botón de instalar; se explica cómo hacerlo.
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+              (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios) {
+    text.innerHTML = 'Para instalarla: pulsa <strong>Compartir</strong> y luego <strong>«Añadir a pantalla de inicio»</strong>.';
+    btn.style.display = 'none';
+    box.classList.add('show');
+  }
+  document.getElementById('installClose').addEventListener('click', () => {
+    box.classList.remove('show'); localStorage.setItem('rummikub-install-cerrado', '1');
+  });
+})();
+</script>
+
 <script type="module">
 import { firebaseConfig } from './firebase-config.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {
-  getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, serverTimestamp
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, addDoc, deleteDoc, doc, onSnapshot, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 
 /* ---------------- Pestañas ---------------- */
@@ -260,7 +325,10 @@ const statusEl = document.getElementById('status');
 let games = [];
 
 const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
+// Caché local: la app muestra las partidas aunque no haya conexión y sube las nuevas al volver.
+const db = initializeFirestore(app, {
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+});
 const col = collection(db, 'partidas');
 
 onSnapshot(col, { includeMetadataChanges: true }, snap => {
@@ -269,7 +337,7 @@ onSnapshot(col, { includeMetadataChanges: true }, snap => {
     return { id: d.id, day: v.day, winner: v.winner, at: v.at ? v.at.toDate() : new Date() };
   });
   statusEl.textContent = snap.metadata.fromCache
-    ? 'Conectando con la base de datos…'
+    ? (navigator.onLine ? 'Conectando con la base de datos…' : 'Sin conexión · lo que apuntes se guardará al volver la conexión')
     : 'Datos compartidos · se actualizan solos';
   statusEl.classList.remove('err');
   render();
